@@ -4,27 +4,78 @@ use Livewire\Component;
 
 new class extends Component
 {
-    public string $grid = '';
+    public string $gridInput = '';
+
+    public array $parsedGrid = [];
 
     public int $gridSize = 0;
 
     public string $validationResult = '';
 
-    public function solve()
+    public int $visibleRows = 0;
+
+    public function countVisible(): void
     {
-        if ($this->validateGrid() == true) {
-            $this->validationResult = 'valid: true';
-        } else {
-            $this->validationResult = 'valid: false';
+        $this->visibleRows = 0;
+        $n = count($this->parsedGrid);
+        $visible = array_fill(0, $n, array_fill(0, $n, false));
+
+        for ($i = 0; $i < $n; $i++) {
+            $leftMax = $rightMax = $topMax = $bottomMax = -1;
+            for ($j = 0; $j < $n; $j++) {
+                // l r
+                if ($this->parsedGrid[$i][$j] > $leftMax) {
+                    $visible[$i][$j] = true;
+                    $leftMax = $this->parsedGrid[$i][$j];
+                }
+                // r l
+                $r = $n - 1 - $j;
+                if ($this->parsedGrid[$i][$r] > $rightMax) {
+                    $visible[$i][$r] = true;
+                    $rightMax = $this->parsedGrid[$i][$r];
+                }
+                // t b
+                if ($this->parsedGrid[$j][$i] > $topMax) {
+                    $visible[$j][$i] = true;
+                    $topMax = $this->parsedGrid[$j][$i];
+                }
+                // b t
+                $b = $n - 1 - $j;
+                if ($this->parsedGrid[$b][$i] > $bottomMax) {
+                    $visible[$b][$i] = true;
+                    $bottomMax = $this->parsedGrid[$b][$i];
+                }
+            }
+        }
+
+        foreach ($visible as $rowIdx => $row) {
+            foreach ($row as $colIdx => $v) {
+                if ($v && $this->parsedGrid[$rowIdx][$colIdx] > 0) {
+                    $this->visibleRows++;
+                }
+            }
         }
     }
 
-    public function validateGrid(): bool
+    public function solve()
     {
-        $rows = explode("\n", trim($this->grid));
+        if ($this->parseGrid() == true) {
+            $this->validationResult = 'visible rows: ';
+            $this->countVisible();
+        } else {
+            $this->visibleRows = 0;
+            $this->validationResult = 'validation failed';
+        }
+    }
+
+    public function parseGrid(): bool
+    {
+        $rows = explode("\n", trim($this->gridInput));
         if (count($rows) !== $this->gridSize) {
             return false;
         }
+
+        $grid = []; // <-- initialize
 
         foreach ($rows as $row) {
             $row = trim($row);
@@ -42,7 +93,11 @@ new class extends Component
                     return false;
                 }
             }
+
+            $grid[] = array_map('intval', $cells);
         }
+
+        $this->parsedGrid = $grid;
 
         return true;
     }
@@ -56,11 +111,12 @@ new class extends Component
     <br><br>
 
     <label>Grid:</label><br/>
-    <textarea wire:model="grid" rows="8"></textarea>
+    <textarea wire:model="gridInput" rows="8"></textarea>
 
     <br/><br/>
     <button wire:click="solve">Solve</button>
 
     <br/><br/>
     {{ $validationResult }}
+    {{ $visibleRows }}
 </div>
