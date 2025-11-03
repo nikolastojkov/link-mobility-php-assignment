@@ -1,122 +1,66 @@
 <?php
 
 use Livewire\Component;
+use App\Services\GridSolvingService;
 
 new class extends Component
 {
     public string $gridInput = '';
 
-    public array $parsedGrid = [];
-
     public int $gridSize = 0;
 
-    public string $validationResult = '';
+    public string $validationMessage = '';
+
+    public bool $validationResult = false;
 
     public int $visibleRows = 0;
 
-    public function countVisible(): void
+    public function solve(GridSolvingService $service)
     {
-        $this->visibleRows = 0;
-        $n = count($this->parsedGrid);
-        $visible = array_fill(0, $n, array_fill(0, $n, false));
+        if ($service->validate($this->gridInput, $this->gridSize) === true) {
+            $this->validationMessage = 'Grid validation successful!';
+            $this->validationResult = true;
 
-        for ($i = 0; $i < $n; $i++) {
-            $leftMax = $rightMax = $topMax = $bottomMax = -1;
-            for ($j = 0; $j < $n; $j++) {
-                // l r
-                if ($this->parsedGrid[$i][$j] > $leftMax) {
-                    $visible[$i][$j] = true;
-                    $leftMax = $this->parsedGrid[$i][$j];
-                }
-                // r l
-                $r = $n - 1 - $j;
-                if ($this->parsedGrid[$i][$r] > $rightMax) {
-                    $visible[$i][$r] = true;
-                    $rightMax = $this->parsedGrid[$i][$r];
-                }
-                // t b
-                if ($this->parsedGrid[$j][$i] > $topMax) {
-                    $visible[$j][$i] = true;
-                    $topMax = $this->parsedGrid[$j][$i];
-                }
-                // b t
-                $b = $n - 1 - $j;
-                if ($this->parsedGrid[$b][$i] > $bottomMax) {
-                    $visible[$b][$i] = true;
-                    $bottomMax = $this->parsedGrid[$b][$i];
-                }
-            }
-        }
-
-        foreach ($visible as $rowIdx => $row) {
-            foreach ($row as $colIdx => $v) {
-                if ($v && $this->parsedGrid[$rowIdx][$colIdx] > 0) {
-                    $this->visibleRows++;
-                }
-            }
-        }
-    }
-
-    public function solve()
-    {
-        if ($this->parseGrid() == true) {
-            $this->validationResult = 'visible rows: ';
-            $this->countVisible();
+            $parsedGrid = $service->parse($this->gridInput);
+            $this->visibleRows = $service->countVisibleAlgo($parsedGrid);
         } else {
             $this->visibleRows = 0;
-            $this->validationResult = 'validation failed';
+            $this->validationResult = false;
+            $this->validationMessage = 'Grid validation failed!';
         }
-    }
-
-    public function parseGrid(): bool
-    {
-        $rows = explode("\n", trim($this->gridInput));
-        if (count($rows) !== $this->gridSize) {
-            return false;
-        }
-
-        $grid = []; // <-- initialize
-
-        foreach ($rows as $row) {
-            $row = trim($row);
-            if ($row === '') {
-                return false;
-            }
-
-            $cells = explode(' ', $row);
-            if (count($cells) !== $this->gridSize) {
-                return false;
-            }
-
-            foreach ($cells as $cell) {
-                if (! ctype_digit($cell)) {
-                    return false;
-                }
-            }
-
-            $grid[] = array_map('intval', $cells);
-        }
-
-        $this->parsedGrid = $grid;
-
-        return true;
     }
 };
 ?>
 
-<div>
-    <label>N (Grid Size):</label>
-    <input type="number" wire:model="gridSize" min="1" max="50">
+<div class="min-h-screen flex items-center justify-center bg-blue-50 p-4">
+    <div class="w-full max-w-md bg-white shadow-xl rounded-xl p-6 space-y-4 border border-blue-100">
+        <h2 class="text-2xl font-semibold text-blue-700 text-center">Grid Visibility Checker</h2>
 
-    <br><br>
+        <div class="space-y-2">
+            <label class="block text-blue-600 font-medium text-lg">Grid Size</label>
+            <input type="number" wire:model="gridSize" min="1" max="50" class="w-full border border-blue-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400 text-lg">
+        </div>
 
-    <label>Grid:</label><br/>
-    <textarea wire:model="gridInput" rows="8"></textarea>
+        <div class="space-y-2">
+            <label class="block text-blue-600 font-medium text-lg">Grid</label>
+            <textarea wire:model="gridInput" rows="8" class="w-full border border-blue-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400 text-lg"></textarea>
+        </div>
 
-    <br/><br/>
-    <button wire:click="solve">Solve</button>
+        <button wire:click="solve" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 rounded-lg shadow text-lg transition">
+            Solve
+        </button>
 
-    <br/><br/>
-    {{ $validationResult }}
-    {{ $visibleRows }}
+        @if(!empty($gridInput))
+            <div class="text-center p-3 rounded-lg text-lg font-medium {{ $validationResult ? 'bg-green-100 text-green-600 border border-green-300' : 'bg-red-100 text-red-600 border border-red-300' }}">
+                {{ $validationMessage }}
+            </div>
+        @endif
+
+        @if($visibleRows)
+            <div class="text-center text-blue-700 font-semibold text-xl">
+                Visible Rows: {{ $visibleRows }}
+            </div>
+        @endif
+
+    </div>
 </div>
